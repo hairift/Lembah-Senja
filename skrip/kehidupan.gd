@@ -22,7 +22,7 @@ var data := {
 	"kayu":0,"daerah":0,"bonus":false,"pungut":0,"motor":false
 }
 
-const TAMBAHAN := {"kirim":[0,0,0,0,0,0,0,0,0,0,0],"makan":[0,0,0],"analog":true,"efek":2,"pesan_malam":0}
+const TAMBAHAN := {"volume_kaki":1,"kirim":[0,0,0,0,0,0,0,0,0,0,0],"makan":[0,0,0],"analog":true,"efek":2,"pesan_malam":0}
 
 func lengkapi(isi:Dictionary) -> void:
 	isi.merge(TAMBAHAN.duplicate(true))

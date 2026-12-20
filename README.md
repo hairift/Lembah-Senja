@@ -1,20 +1,20 @@
 <p align="center"><img src="seni/logo.png" alt="Lembah-Senja" width="410"></p>
 <p align="center">
-<img alt="Versi 0.2.0" src="https://img.shields.io/badge/versi-0.2.0-d8832d">
+<img alt="Versi 0.3.0" src="https://img.shields.io/badge/versi-0.3.0-d8832d">
 <img alt="Godot 4.5.1" src="https://img.shields.io/badge/Godot-4.5.1-478cbf">
 <img alt="Android 7+" src="https://img.shields.io/badge/Android-7%2B-28724d">
 <img alt="Offline" src="https://img.shields.io/badge/offline-gratis-285743">
 </p>
 <p align="center"><strong>Simulasi kehidupan desa karya Muhammad Arif Triyana</strong></p>
-<p align="center"><a href="https://github.com/hairift/Lembah-Senja/releases/download/v0.2.0/Lembah-Senja.apk">Unduh APK Android</a> · <a href="https://github.com/hairift/Lembah-Senja/releases/tag/v0.2.0">Catatan rilis dan checksum</a> · <a href="LICENSE">Lisensi pribadi</a></p>
+<p align="center"><a href="https://github.com/hairift/Lembah-Senja/releases/download/v0.3.0/Lembah-Senja.apk">Unduh APK Android</a> · <a href="https://github.com/hairift/Lembah-Senja/releases/tag/v0.3.0">Catatan rilis dan checksum</a> · <a href="LICENSE">Lisensi pribadi</a></p>
 
 Sepucuk surat membawamu pulang ke rumah Mbah. Air dari bukit berhenti mengalir dan selembar batik menyimpan petunjuk menuju pintu air. Sebelum mencari jalan ke hulu, ada tiga tomat merah yang menunggu dipetik.
 
 ![Kebun Senja pada pagi pertama](dok/kebun.png)
 
-## Pembaruan 0.2.0 · Desa yang Bernyawa
+## Pembaruan 0.3.0 · Langkah di Lembah
 
-**Sudah bermain di 0.1.0?** Simpan permainan lewat Menu, tutup aplikasi dan pasang APK baru di atas versi lama. Pilih **Perbarui**, lalu **Lanjutkan** dan pilih lahanmu. Jangan hapus aplikasi atau bersihkan data. Slot lama diperluas otomatis saat dibuka. Nama paket dan sertifikat penandatanganan dipertahankan.
+**Sudah bermain di 0.1.0 atau 0.2.0?** Simpan permainan lewat Menu, tutup aplikasi dan pasang APK baru di atas versi lama. Pilih **Perbarui**, lalu **Lanjutkan** dan pilih lahanmu. Jangan hapus aplikasi atau bersihkan data. Slot lama diperluas otomatis saat dibuka. Nama paket dan sertifikat penandatanganan dipertahankan.
 
 - Geser analog kiri untuk berjalan atau ketuk tujuan. Interaksi dengan petak, warga dan bangunan tetap memakai ketukan. Sembunyikan analog melalui **Menu → Pengaturan**.
 - Ketuk **Bekal** di kiri atas untuk memulihkan hingga 25 tenaga sekali tiap waktu makan. Sarapan sebelum 11.00, makan siang pukul 11.00–16.59 dan makan malam mulai 17.00. Gunakan setelah bekerja agar manfaatnya maksimal.
@@ -28,6 +28,20 @@ Sepucuk surat membawamu pulang ke rumah Mbah. Air dari bukit berhenti mengalir d
 | ![Tas](dok/tas.png) | ![Menu](dok/menu.png) |
 | **Warga desa** | **TV Senja** |
 | ![Warga](dok/warga.png) | ![TV](dok/tv.png) |
+
+### Gerakan dan suara
+
+[Unduh cuplikan permainan 20 detik](https://github.com/hairift/Lembah-Senja/releases/download/v0.3.0/Lembah-Senja.mp4)
+
+- Pengendara dan sepeda menggunakan satu gambar per pose. Saat berbalik arah, badan, keranjang dan pedal ikut berbalik bersama.
+- Sebelas warga memiliki empat pose jalan masing-masing. Langkah mengikuti perpindahan warga. Warga dapat menepi saat kendaraan melintas.
+- Ketuk **Kandang → Elus** untuk berinteraksi dengan ternak tanpa menghabiskan pakan. Ayam berjalan dan mematuk. Sapi, domba, kuda dan kerbau berjalan dan merumput. Kuda dan kerbau juga melangkah saat ditunggangi.
+- Atur **Menu → Pengaturan → Volume langkah**. Pilihan Lembut adalah bawaan. Pilih Mati untuk menonaktifkan langkah kaki dan tapak tunggangan. Bunyi pijakan menyesuaikan permukaan dan jarak gerak.
+- Kunjungi kebun setelah pukul 18.30 di hari kering untuk melihat kunang-kunang.
+
+| Bersepeda di Aruna | Ternak di pagi hari |
+|---|---|
+| ![Sepeda ke kiri](dok/sepeda.png) | ![Kandang](dok/ternak.png) |
 
 ## Memasang di Android
 
@@ -106,7 +120,7 @@ Kemajuan dihitung sejak hari pertama. Buka jurnal untuk mengklaim setiap bab sec
 
 ## Catatan pengembangan
 
-Versi 0.2.0 mendukung pembaruan dari 0.1.0. Dunia terdiri dari lima lokasi dengan perjalanan langsung. Warga menggunakan jadwal, penghindaran sederhana dan dialog tertulis. Aktivitas seperti duduk, bekerja dan tidur ditunjukkan lewat status. Animasi khusus per kegiatan, kota kedua, DLC unduhan dan festival dengan permainan unik belum tersedia. Dua pilihan pakaian tersedia. Belum ada mode tanpa atasan.
+Versi 0.3.0 mendukung pembaruan dari 0.1.0 dan 0.2.0. Dunia terdiri dari lima lokasi dengan perjalanan langsung. Warga menggunakan jadwal, penghindaran sederhana dan dialog tertulis. Aktivitas seperti duduk, bekerja dan tidur ditunjukkan lewat status. Animasi khusus per kegiatan, kota kedua, DLC unduhan dan festival dengan permainan unik belum tersedia. Dua pilihan pakaian tersedia. Belum ada mode tanpa atasan.
 
 - [Panduan teknis dan pengujian](dok/TEKNIS.md)
 - [Kredit musik, suara, ikon dan ilustrasi](KREDIT.txt)

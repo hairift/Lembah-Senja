@@ -1,4 +1,4 @@
-# Catatan teknis Lembah-Senja 0.2.0
+# Catatan teknis Lembah-Senja 0.3.0
 
 ## Struktur proyek
 
@@ -35,6 +35,17 @@ godot --resolution 1200x540 -- --potret
 ```
 
 [Suasana](../skrip/suasana.gd) mengendalikan enam pemutar audio untuk cuaca, kendaraan, aksi, hewan, langkah dan menu. WAV dapat dibuat ulang dengan `node dok/bunyi.cjs`. OGG memakai rekaman yang dicatat di KREDIT.txt. Pengujian pembaruan menggunakan slot 90874. Pengujian gerak menulis pratinjau di folder rilis, yang harus sudah ada.
+
+## Animasi dan audio versi 0.3.0
+
+[Gerak desa](../skrip/gerak_desa.gd) memakai enam atlas lokal. Titik acuan terletak di kaki aktor. Satu transformasi membalik seluruh pose pesepeda. Jarak warga, bukan jam perangkat, menentukan bingkai langkah. Siklus ternak bergantian antara gerak dan makan. Setelan volume_kaki bernilai 1 saat membuka slot lama.
+
+Dari akar proyek, buat folder rilis dengan berkas .gdignore di dalamnya sebelum merekam. Pengujian siklus membuat tangkapan layar di rilis. Cuplikan menggunakan data sementara tanpa menyimpan ke slot pemain.
+
+```powershell
+godot --resolution 1200x540 --script dok/siklus.gd --quit-after 240
+godot --resolution 1200x540 --fixed-fps 24 --write-movie rilis/kebun.avi --script dok/cuplikan.gd --quit-after 501
+```
 
 ## Data pemain
 

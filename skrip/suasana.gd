@@ -3,13 +3,15 @@ extends Node
 var pustaka := {}
 var kanal := {}
 var tingkat := 2
-var jeda := 0.0
+var jarak_sisa := 0.0
+var volume_kaki := 1
+var kendaraan := -2
 var pagi := -1
 var lapar := 0.0
 var petir := 0.0
 
 func _ready() -> void:
-	for nama in ["kokok","cow","chicken","horse","kerbau","gali","air","masak","guntur","hujan","langkah","motor","sepeda","tapak","sapa","pilih","berita"]:
+	for nama in ["kokok","cow","chicken","horse","kerbau","gali","air","masak","guntur","hujan","langkah","lantai","pasir","motor","sepeda","tapak","sapa","pilih","berita"]:
 		var jenis := ".ogg" if nama in ["kokok","cow","chicken","horse","kerbau"] else ".wav"
 		var rekaman = load("res://bunyi/"+nama+jenis)
 		if nama in ["hujan","motor","sepeda"]:
@@ -27,6 +29,8 @@ func mainkan(nama:String,jalur:String="aksi",nada:float=1.0) -> void:
 	var p:AudioStreamPlayer = kanal[jalur]
 	p.stream = pustaka[nama]
 	p.volume_db = [-80,-20,-12,-7][tingkat] - (7 if jalur in ["alam","kendaraan","menu"] else 0)
+	if jalur=="langkah":
+		p.volume_db -= [80,16,10,5][volume_kaki]
 	p.pitch_scale = nada
 	p.play()
 
@@ -37,7 +41,26 @@ func ulang(jalur:String,nama:String) -> void:
 	elif p.stream!=pustaka[nama] or not p.playing:
 		mainkan(nama,jalur)
 
+# Pijakan mengikuti jarak nyata, termasuk saat analog ditarik sebagian.
+func pijak(jarak:float,daerah:int,naik:int) -> bool:
+	if naik!=kendaraan:
+		jarak_sisa = 0
+		kendaraan = naik
+	if volume_kaki==0 or naik>=10:
+		return false
+	var panjang := 42.0 if naik<0 else 82.0
+	jarak_sisa += jarak
+	if jarak_sisa<panjang:
+		return false
+	jarak_sisa = fmod(jarak_sisa,panjang)
+	var jenis := "tapak" if naik>=0 else ("pasir" if daerah==2 else "lantai" if daerah in [3,4] else "langkah")
+	mainkan(jenis,"langkah",randf_range(0.965,1.035))
+	return true
+
 func proses(delta:float,d:Dictionary,cuaca:String,jalan:bool,naik:int,aktif:bool) -> void:
+	if volume_kaki!=d.volume_kaki:
+		volume_kaki = d.volume_kaki
+		kanal.langkah.stop()
 	if tingkat!=d.efek:
 		tingkat = d.efek
 		for p in kanal.values():
@@ -47,12 +70,8 @@ func proses(delta:float,d:Dictionary,cuaca:String,jalan:bool,naik:int,aktif:bool
 	ulang("kendaraan",("sepeda" if naik==10 else "motor") if aktif and jalan and naik>=10 else "")
 	if not aktif:
 		return
-	jeda -= delta
 	lapar -= delta
 	petir -= delta
-	if jalan and naik<10 and jeda<=0:
-		mainkan("tapak" if naik>=0 else "langkah","langkah",randf_range(0.92,1.09))
-		jeda = 0.23 if naik<0 else 0.31
 	if luar and cuaca=="Badai" and petir<=0:
 		mainkan("guntur")
 		petir = randf_range(9,17)

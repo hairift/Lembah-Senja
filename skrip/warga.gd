@@ -27,13 +27,15 @@ var tempat := 0
 var posisi := Vector2.ZERO
 var kegiatan := ""
 var bergerak := false
+var kiri := false
+var jarak := 0.0
 var tujuan := Vector2.ZERO
 var fase := -1
 
 func _init(nomor:int) -> void:
 	id = nomor
 
-func jalan(menit:int,delta:float,semua:Array,pemain:Vector2,lokasi:int,pesta:bool) -> void:
+func jalan(menit:int,delta:float,semua:Array,pemain:Vector2,lokasi:int,pesta:bool,melintas:bool=false) -> void:
 	var jam := int(menit/60.0)
 	var baru := 0 if jam<8 else 1 if jam<12 else 2 if jam<14 else 3 if jam<17 else 4 if jam<21 else 5
 	if pesta and jam>=8 and jam<21:
@@ -61,13 +63,31 @@ func jalan(menit:int,delta:float,semua:Array,pemain:Vector2,lokasi:int,pesta:boo
 		kegiatan = SAPA[id]
 	# Saat bekerja, berjalan bergantian di antara dua sisi lapak.
 	var titik := tujuan
-	if fase in [0,1,3]:
-		titik.x += (-24 if int(menit/20.0+id)%2 else 24)
+	if fase in [0,1,3,6]:
+		var tahap := (int(menit/5.0)+id*3)%6
+		var sisi := -1 if tahap<3 else 1
+		if tempat==0:
+			titik.x += sisi*(42 if id!=2 else 23)
+		else:
+			titik.x += sisi*14
+			titik.y += [0,27,0,-10,20,14][tahap]
+	if melintas and tempat==lokasi and posisi.distance_to(pemain)<85:
+		dekat = false
+		var menjauh := posisi-pemain
+		if menjauh.length()<1:
+			menjauh = Vector2.RIGHT
+		titik = posisi+menjauh.normalized()*38
+		titik.x = clampf(titik.x,104 if tempat==0 else 215,770)
+		titik.y = clampf(titik.y,239,267) if tempat==0 else clampf(titik.y,241,412)
 	var arah := posisi.direction_to(titik)
 	for lain in semua:
 		if lain!=self and tempat==lain.tempat and posisi.distance_to(lain.posisi)<58:
 			arah += lain.posisi.direction_to(posisi)*1.4
 	bergerak = posisi.distance_to(titik)>3 and not dekat
 	if bergerak:
-		posisi += arah.normalized()*minf(50*delta,posisi.distance_to(titik))
+		var gerak := arah.normalized()*minf((43+id%4*4)*delta,posisi.distance_to(titik))
+		if absf(gerak.x)>0.05:
+			kiri = gerak.x<0
+		jarak += gerak.length()
+		posisi += gerak
 		kegiatan = "Berjalan"

@@ -55,6 +55,8 @@ var topik := 0
 var mulai_tv := 0.0
 var jeda_tv := -1.0
 var langkah := 0.0
+var jarak_roda := 0.0
+var gerak_desa := preload("res://skrip/gerak_desa.gd").new()
 var tepi := Vector2.ZERO
 
 func pusat() -> Vector2:
@@ -208,6 +210,7 @@ func _process(delta:float) -> void:
 		return
 	if layar!="":
 		return
+	gerak_desa.proses(delta)
 	detik += delta*d.laju
 	if detik>=1:
 		d.menit += int(detik)
@@ -219,7 +222,7 @@ func _process(delta:float) -> void:
 			d.pesan_malam = d.hari
 			info("Pukul 21.00 kamu akan pulang untuk tidur.")
 	for w in warga:
-		w.jalan(d.menit,delta,warga,pemain,d.daerah,d.hari%7==0)
+		w.jalan(d.menit,delta,warga,pemain,d.daerah,d.hari%7==0,naik>=0 and bergerak)
 	var arah := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if digeser:
 		arah = analog if analog.length()>0.16 else Vector2.ZERO
@@ -229,10 +232,14 @@ func _process(delta:float) -> void:
 		tujuan = pemain
 	bergerak = tujuan.distance_to(pemain)>1
 	if bergerak:
-		langkah += delta*(analog.length() if digeser else 1.0)
+		var awal := pemain
 		if absf(tujuan.x-pemain.x)>0.1:
 			kiri = tujuan.x<pemain.x
 		pemain = pemain.move_toward(tujuan,delta*(analog.length() if digeser else 1.0)*(136 if naik<0 else 250 if naik!=11 else 340))
+		var jarak := pemain.distance_to(awal)
+		langkah += jarak/136.0
+		jarak_roda += jarak
+		efek.pijak(jarak,d.daerah,naik)
 	elif setelah.is_valid():
 		var tugas := setelah
 		setelah = Callable()
@@ -420,6 +427,10 @@ func bingkai_gerak(i:int,r:Rect2) -> void:
 func tokoh(i:int,kaki:Vector2,gerak:bool,kendaraan:int=-1) -> void:
 	bayangan(kaki)
 	# Titik kaki mengikuti dunia, tetapi proporsi tokoh selalu tetap.
+	if kendaraan==10:
+		gerak_desa.sepeda(self,kaki*skala-position,kiri,i,jarak_roda)
+		draw_set_transform(-position,0,skala)
+		return
 	draw_set_transform(kaki*skala-position-kaki)
 	gambar_tokoh(i,kaki,gerak,kendaraan)
 	draw_set_transform(-position,0,skala)
@@ -432,29 +443,30 @@ func gambar_tokoh(i:int,kaki:Vector2,gerak:bool,kendaraan:int) -> void:
 			r.size.x *= -1
 		bingkai_gerak(i*4+[0,1,2,3,2,1][int(langkah*15)%6],r)
 		return
-	if gerak:
-		kaki.y -= absf(sin(waktu*13))*4
+	if gerak and kendaraan in [8,9]:
+		kaki.y -= absf(sin(jarak_roda*PI/18))*2
 	if kendaraan>=0:
 		var arah := -1 if kiri else 1
-		sosok(kendaraan,kaki,90,not kiri if kendaraan!=10 else kiri)
-		if kendaraan>=10:
+		if kendaraan==11:
+			sosok(kendaraan,kaki+Vector2(0,6),90,not kiri)
 			for sisi in [-1,1]:
-				var pusat_roda := kaki+Vector2(sisi*26,-19)
+				var pusat_roda := kaki+Vector2(sisi*26,-13)
 				for j in 5:
 					var sudut := j*TAU/5+langkah*arah*15
 					draw_line(pusat_roda,pusat_roda+Vector2.from_angle(sudut)*12,Color("e8ebe5cc"),1.3)
-			if kendaraan==11 and gerak:
+			if gerak:
 				for j in 5:
 					var a := fposmod(waktu*1.8+j*0.2,1.0)
 					draw_circle(kaki+Vector2(-arah*(38+52*a),-19-a*27),4+9*a,Color(0.87,0.88,0.93,0.68*(1-a)))
-		elif gerak:
+		else:
+			gerak_desa.hewan(self,kendaraan-5,kaki*skala-position,kiri,jarak_roda if gerak else 10.0,false,103)
+			draw_set_transform(kaki*skala-position-kaki)
+		if gerak and kendaraan<10:
 			for j in 3:
 				draw_circle(kaki+Vector2(-arah*(26+j*9),-absf(sin(waktu*7+j))*9),4,Color("ffd48e88"))
-		# Badan duduk di sadel, lutut mengikuti putaran pedal.
-		var pinggul := kaki-Vector2(0,47 if kendaraan>=10 else 54)
+		# Dudukan motor dan punggung tunggangan memiliki tinggi berbeda.
+		var pinggul := kaki-Vector2(arah*4,47 if kendaraan==11 else 63 if kendaraan==8 else 56)
 		var kaki_depan := pinggul+Vector2(arah*6,17)
-		if kendaraan==10:
-			kaki_depan += Vector2.from_angle(arah*langkah*10)*6
 		var lutut := pinggul+Vector2(arah*12,6)
 		for bagian in [[pinggul,lutut],[lutut,kaki_depan]]:
 			draw_line(bagian[0],bagian[1],HITAM,9)
@@ -538,7 +550,7 @@ func _draw() -> void:
 			draw_texture_rect(LOGO,Rect2(240,10,480,320),false)
 			tekan(Rect2(342,340,276,54),"Mulai berkebun",pilih_slot.bind(true),EMAS)
 			tekan(Rect2(342,406,276,54),"Lanjutkan",pilih_slot.bind(false),HIJAU)
-			teks("MUHAMMAD ARIF TRIYANA    •    v0.2.0",480,502,15,SUSU)
+			teks("MUHAMMAD ARIF TRIYANA    •    v0.3.0",480,502,15,SUSU)
 		else:
 			menu_awal()
 	else:
@@ -550,8 +562,15 @@ func _draw() -> void:
 			draw_texture_rect_region(DESA,AREA,Rect2(n%2*836,(n>>1)*470,836,470))
 		for w in warga:
 			if w.tempat==d.daerah and not (w.id==d.pasangan and d.menit>=1200):
-				tokoh(w.rupa(),w.posisi,w.bergerak)
-				draw_set_transform(w.posisi*skala-position-w.posisi)
+				if w.bergerak:
+					gerak_desa.warga(self,w)
+				else:
+					tokoh(w.rupa(),w.posisi,false)
+				var selisih:Vector2 = (w.posisi-pemain)*skala
+				var geser := Vector2.ZERO
+				if absf(selisih.x)<76 and selisih.y>0 and selisih.y<110:
+					geser.x = -78 if selisih.x<=0 else 78
+				draw_set_transform(w.posisi*skala-position-w.posisi+geser)
 				var kata:String = w.kegiatan if w.kegiatan not in ["Berjalan","Jalan pagi","Bekerja"] else W.NAMA[w.id]
 				draw_rect(Rect2(w.posisi-Vector2(45,99),Vector2(90,23)),Color("382032de"))
 				teks(kata,w.posisi.x,w.posisi.y-88,14,SUSU,85)
@@ -569,6 +588,8 @@ func _draw() -> void:
 			tampil_aksi()
 		if d.daerah!=3:
 			cuaca()
+			if d.daerah==0 and d.menit>=1110 and not hidup.hujan(d.hari):
+				gerak_desa.kunang(self)
 		draw_set_transform(Vector2.ZERO)
 		if aksi!="tidur":
 			hud()
@@ -584,9 +605,7 @@ func _draw() -> void:
 func kebun() -> void:
 	for i in 5:
 		if d.hewan[i] and naik!=i+5:
-			var kaki:Vector2 = HEWAN[i]+Vector2(sin(waktu+i)*4,0)
-			bayangan(kaki)
-			sosok(i+5,kaki,51 if i==0 else 70)
+			gerak_desa.kandang(self,i,HEWAN[i])
 	for i in 48:
 		var p:Array = d.petak[i]
 		var sudut := LAHAN.position+Vector2(i%12,floori(i/12.0))*44
@@ -707,6 +726,7 @@ func pilih(i:int) -> void:
 func mulai(pertama:bool) -> void:
 	if pertama:
 		d.nama = nama.text.strip_edges() if nama.text.strip_edges()!="" else "Arif"
+	gerak_desa = preload("res://skrip/gerak_desa.gd").new()
 	naik = -1
 	alat = 0
 	warga = range(W.NAMA.size()).map(func(i): return W.new(i))
@@ -788,9 +808,10 @@ func menu() -> void:
 			lebar(1,"Lagu berikutnya   •   "+LAGU[lagu],berikut)
 			lebar(2,"Jam desa   •   %d menit per detik"%d.laju,func(): d.laju=d.laju%4+1)
 			lebar(3,"Paket bonus Lombok   •   "+("Aktif" if d.bonus else "Nonaktif"),func(): d.bonus=not d.bonus)
-			lebar(4,"Analog   •   "+("Aktif" if d.analog else "Nonaktif"),func(): d.analog=not d.analog)
+			opsi(8,"Analog   •   "+("Aktif" if d.analog else "Nonaktif"),func(): d.analog=not d.analog)
+			opsi(9,"Volume langkah   •   "+["Mati","Lembut","Sedang","Jelas"][d.volume_kaki],func(): d.volume_kaki=(d.volume_kaki+1)%4)
 		"kredit":
-			bingkai("Lembah-Senja   •   0.2.0")
+			bingkai("Lembah-Senja   •   0.3.0")
 			baris("© Muhammad Arif Triyana   •   Godot Engine 4.5.1",0)
 			baris("Musik oleh Kevin MacLeod (incompetech.com)",2)
 			for i in 4:
@@ -1012,7 +1033,10 @@ func ekonomi() -> void:
 			bingkai("Kandang    •    %d pakan"%d.pakan)
 			for i in 5:
 				var hasil:String = K.PRODUK[i] if i<3 else "Tunggangi"
-				lebar(i,K.TERNAK[i]+"   •   "+("Belum punya" if not d.hewan[i] else "Sudah diberi makan" if d.rawat[i]==d.hari and i<3 else hasil),rawat.bind(i))
+				var label := "Belum punya" if not d.hewan[i] else "Sudah diberi makan" if d.rawat[i]==d.hari and i<3 else hasil
+				tekan(Rect2(180,142+i*63,425,52),K.TERNAK[i]+"   •   "+label,rawat.bind(i),EMAS)
+				if d.hewan[i]:
+					tekan(Rect2(616,142+i*63,164,52),"Elus",elus.bind(i),HIJAU)
 		"rumah":
 			bingkai("Rumah Mbah")
 			lebar(0,"Tidur sampai pagi",buka.bind("tidur"))
@@ -1112,6 +1136,16 @@ func beli(i:int,harga:int) -> void:
 	d.uang -= harga
 	info("Pembelian berhasil.")
 
+func elus(i:int) -> void:
+	if d.daerah!=0 or not d.hewan[i]:
+		return
+	if naik==5+i:
+		naik = -1
+	buka("")
+	gerak_desa.reaksi(i)
+	efek.mainkan(["chicken","cow","sapa","horse","kerbau"][i],"hewan")
+	info(["Ayam senang ditemani.","Sapi menikmati belaianmu.","Domba senang dielus.","Kuda mengenali sentuhanmu.","Kerbau kembali tenang."][i])
+
 func rawat(i:int) -> void:
 	if not d.hewan[i]:
 		info("Beli ternak di pasar.")
@@ -1122,6 +1156,8 @@ func rawat(i:int) -> void:
 	else:
 		if i<2:
 			efek.mainkan("chicken" if i==0 else "cow","hewan")
+		buka("")
+		gerak_desa.reaksi(i)
 		d.pakan -= 1
 		d.rawat[i] = d.hari
 		hidup.tambah(K.PRODUK[i])

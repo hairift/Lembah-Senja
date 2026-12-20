@@ -19,7 +19,12 @@ function buat(nama,durasi,isi){
   contoh.forEach((a,i)=>b.writeInt16LE(Math.round(27000*a/puncak),44+2*i))
   fs.writeFileSync("bunyi/"+nama+".wav",b)
 }
-buat("langkah",.19,t=>(rendah*4+.23*derau()+nada(116-80*t,t)*.4)*Math.exp(-18*t))
+
+// Pertahankan urutan derau efek lama setelah memindahkan sintesis langkah.
+for(let i=0;i<Math.round(22050*.19);i++){
+  rendah=rendah*.93+.07*derau()
+  derau()
+}
 buat("gali",.36,t=>(rendah*3+derau()*.25+nada(170-180*t,t)*.5)*Math.exp(-12*t))
 buat("tapak",.24,t=>(nada(420,t)+nada(607,t)+rendah*12)*Math.exp(-39*(t%.13)))
 buat("sepeda",1,t=>rendah+.25*derau()*Math.exp(-150*(t%.05))+.1*nada(2400,t)*Math.exp(-70*(t%.125)))
@@ -31,3 +36,14 @@ buat("masak",1.4,t=>derau()*(.2+Math.pow(nada(4,t),16))+.1*nada(950,t))
 buat("sapa",.46,t=>Math.exp(-14*(t%.115))*(nada([310,392,345,466][Math.floor(t/.115)],t)+.28*nada(904,t)))
 buat("pilih",.12,t=>nada(620+900*t,t)*Math.exp(-24*t))
 buat("berita",1.2,t=>nada([392,494,587,784][Math.floor(t/.3)],t)*Math.exp(-7*(t%.3)))
+// Variasi pijakan tanah, pasir dan lantai. Serangan 18 ms menghindari klik.
+for(const [nama,warna,berat] of [["langkah",.15,128],["pasir",.22,103],["lantai",.1,184]]){
+  let halus=0, dalam=0
+  buat(nama,.235,t=>{
+    halus+=warna*(rendah-halus)
+    dalam+=.13*(halus-dalam)
+    const tumit=Math.exp(-22*t)*(1-Math.exp(-80*t))
+    const sol=Math.exp(-((t-.084)**2)/.0013)
+    return (3*dalam+.13*nada(berat-85*t,t))*tumit+(halus-dalam)*sol*.58
+  })
+}
