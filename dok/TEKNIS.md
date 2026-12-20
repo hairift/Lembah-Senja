@@ -1,4 +1,4 @@
-# Catatan teknis Lembah-Senja 0.1.0
+# Catatan teknis Lembah-Senja 0.2.0
 
 ## Struktur proyek
 
@@ -12,7 +12,7 @@
 | [uji.gd](uji.gd) | Uji integrasi lokal. Folder dok diabaikan saat ekspor |
 | [export_presets.cfg](../export_presets.cfg) | APK rilis untuk ARMv7, ARM64, x86 dan x86_64 |
 
-Gambar latar dan atlas tersimpan di folder seni. Klik kiri atau ketukan dipetakan ke koordinat permainan setelah pengurangan offset kanvas. Pada layar lebar atau tablet, area kontrol tetap di tengah dengan perpanjangan latar di tepi. Gerak memakai tujuan langsung yang dibatasi zona per lokasi. Tidak ada navigasi grid atau tabrakan per objek. Warga berpindah lokasi pada perubahan fase dan bergerak menuju titik kegiatan. Percakapan singkat berubah menurut waktu atau jumlah hati.
+Gambar latar dan atlas tersimpan di folder seni. Klik kiri atau ketukan dipetakan ke koordinat permainan setelah pengurangan offset kanvas. Pada layar lebar atau tablet, latar memakai seluruh kanvas. Kontrol utama mengikuti tepi dan menu dialog tetap di tengah. Koordinat ketukan dikonversi ke ruang dunia memakai skala masing-masing sumbu. Bentuk latar dapat sedikit berubah pada rasio yang berbeda. Gerak memakai tujuan langsung yang dibatasi zona per lokasi. Tidak ada navigasi grid atau tabrakan per objek. Warga berpindah lokasi pada perubahan fase dan bergerak menuju titik kegiatan. Percakapan singkat berubah menurut waktu atau jumlah hati.
 
 ## Membuka dan menjalankan
 
@@ -22,19 +22,23 @@ Gunakan Godot Engine 4.5.1 edisi standar. Impor project.godot dan jalankan adega
 godot --headless --import
 godot --headless --quit-after 300
 godot --headless --script dok/uji.gd --quit-after 160
+godot --headless --script dok/pembaruan.gd --quit-after 130
+godot --resolution 1200x540 --script dok/gerak.gd --quit-after 600
 ```
 
 Periksa keluaran untuk SCRIPT ERROR dan ERROR, termasuk bila kode keluar bernilai nol. Pengujian harus mencetak LULUS. Skenario meliputi petak terakhir, pemakaian bibit, panen, penyiraman, ternak harian, penangkapan ikan, memasak, semua bab, interaksi harian, pernikahan, kelahiran, tunggangan, pingsan, pemuatan data dan pembukaan menu. Slot uji 90873 terpisah dari slot pemain.
 
-Untuk memperbarui tangkapan layar dari sumber, jalankan perintah berikut. Perintah menulis ulang sembilan PNG di folder dok.
+Untuk memperbarui tangkapan layar dari sumber, jalankan perintah berikut. Perintah menulis ulang empat belas PNG di folder dok.
 
 ```powershell
-godot --resolution 1152x648 -- --potret
+godot --resolution 1200x540 -- --potret
 ```
+
+[Suasana](../skrip/suasana.gd) mengendalikan enam pemutar audio untuk cuaca, kendaraan, aksi, hewan, langkah dan menu. WAV dapat dibuat ulang dengan `node dok/bunyi.cjs`. OGG memakai rekaman yang dicatat di KREDIT.txt. Pengujian pembaruan menggunakan slot 90874. Pengujian gerak menulis pratinjau di folder rilis, yang harus sudah ada.
 
 ## Data pemain
 
-Tiga berkas user://kebun1.dat sampai user://kebun3.dat berisi Dictionary yang ditulis dengan store_var tanpa objek. Setiap petak berisi indeks tanaman, umur dan status basah. Nilai -1 berarti rumput, -2 berarti tanah gembur. Data ditulis ke berkas .baru, salinan sebelumnya disimpan sebagai .bak, lalu berkas baru menggantikan yang aktif. Saat memuat, permainan mencoba cadangan jika struktur utama gagal divalidasi. Versi ini belum menyediakan migrasi format atau sinkronisasi awan.
+Tiga berkas user://kebun1.dat sampai user://kebun3.dat berisi Dictionary yang ditulis dengan store_var tanpa objek. Setiap petak berisi indeks tanaman, umur dan status basah. Nilai -1 berarti rumput, -2 berarti tanah gembur. Data ditulis ke berkas .baru, salinan sebelumnya disimpan sebagai .bak, lalu berkas baru menggantikan yang aktif. Saat memuat, permainan mencoba cadangan jika struktur utama gagal divalidasi. Saat membaca versi 0.1.0, lengkapi() menambah pengaturan, riwayat makan, status pesanan dan delapan posisi baru di setiap daftar hubungan. Tidak ada sinkronisasi awan.
 
 ## Ekspor untuk pemilik
 

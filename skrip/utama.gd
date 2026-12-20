@@ -17,7 +17,7 @@ const LAHAN := Rect2(216,286,528,176)
 const HEWAN := [Vector2(83,152),Vector2(169,163),Vector2(239,154),Vector2(116,203),Vector2(210,205)]
 var hidup := K.new()
 var d:Dictionary = hidup.data
-var warga := [W.new(0),W.new(1),W.new(2)]
+var warga := range(W.NAMA.size()).map(func(i): return W.new(i))
 var layar := "judul"
 var tombol:Array = []
 var pemain := Vector2(480,259)
@@ -40,8 +40,40 @@ var titik := Vector2.ZERO
 var gambar := []
 var daftar := []
 var baru := true
+const GERAK = preload("res://seni/gerak.png")
+const IKON := ["Tas","Peta","Jurnal","Menu","Kalender","Warga","Keluarga","Bengkel","Pengaturan","Panduan","Kredit","Pakaian","Simpan","Tomat","Padi","Cabai","Telur","Susu","Wol","Ikan","Tuna","Nasi","Pepes","Ayam","Sapi","Domba","Kuda","Kerbau","Sepeda","Motor","Cangkul","Siram","Kandang","Koin","Makan","Tidur","Nonton","Masak","Hadiahkan","Lamar","Pancing","Jual","Pakan","Slot","Pasar","Rumah","Kota","Teluk","Kebun","Cerah","Badai","Hujan","Kabut","Berawan","Angin","Volume","Analog","Tuntaskan","Tanya"]
+var ikon := {}
+var efek := preload("res://skrip/suasana.gd").new()
+var analog := Vector2.ZERO
+var digeser := false
+var skala := Vector2.ONE
+var aksi := ""
+var mulai_aksi := 0.0
+var durasi := 0.0
+var tujuan_aksi := Vector2.ZERO
+var topik := 0
+var mulai_tv := 0.0
+var jeda_tv := -1.0
+var langkah := 0.0
+var tepi := Vector2.ZERO
+
+func pusat() -> Vector2:
+	return Vector2(89-tepi.x,389+tepi.y)
+
+func adegan(jenis:String,lama:float) -> void:
+	aksi = jenis
+	durasi = lama
+	mulai_aksi = waktu
+	tujuan_aksi = pemain
+	analog = Vector2.ZERO
+	digeser = false
+	bergerak = false
+	buka("")
 
 func _ready() -> void:
+	add_child(efek)
+	for k in IKON:
+		ikon[k] = load("res://ikon/"+k+".svg")
 	add_child(suara)
 	suara.finished.connect(berikut)
 	add_child(nama)
@@ -69,6 +101,13 @@ func _ready() -> void:
 
 func atur_ukuran() -> void:
 	position = ((get_viewport_rect().size-AREA.size)/2).floor()
+	skala = get_viewport_rect().size/AREA.size
+	tepi = position
+	if OS.has_feature("android"):
+		var aman := DisplayServer.get_display_safe_area()
+		var ukuran := DisplayServer.screen_get_size()
+		var lekuk := maxi(aman.position.x,ukuran.x-aman.end.x)
+		tepi.x -= minf(46,lekuk*get_viewport_rect().size.x/ukuran.x)
 	nama.position = Vector2(340,187)
 
 func berikut() -> void:
@@ -84,6 +123,14 @@ func putar() -> void:
 
 func buka(menu:String) -> void:
 	layar = menu
+	suara.volume_db = [-80,-22,-14,-6][d.musik]-(7 if menu in ["bicara","tv"] else 0)
+	if menu=="tv":
+		mulai_tv = waktu
+		jeda_tv = -1
+		efek.mainkan("berita")
+	digeser = false
+	analog = Vector2.ZERO
+	bergerak = false
 	nama.visible = menu=="profil"
 	setelah = Callable()
 	tujuan = pemain
@@ -107,6 +154,8 @@ func _notification(apa:int) -> void:
 		kembali()
 
 func kembali() -> void:
+	if aksi!="":
+		return
 	match layar:
 		"judul": get_tree().quit()
 		"slot","profil","timpa": buka("judul")
@@ -114,6 +163,16 @@ func kembali() -> void:
 		_: buka("")
 
 func _unhandled_input(e:InputEvent) -> void:
+	if aksi!="":
+		return
+	if e is InputEventMouseMotion and digeser:
+		analog = ((e.position-position-pusat())/48).limit_length()
+		return
+	if e is InputEventMouseButton and not e.pressed and digeser:
+		analog = Vector2.ZERO
+		digeser = false
+		tujuan = pemain
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE:
 			kembali()
@@ -121,36 +180,59 @@ func _unhandled_input(e:InputEvent) -> void:
 			alat = e.keycode-KEY_1
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
 		var p:Vector2 = e.position-position
+		if layar=="" and d.analog and pusat().distance_to(p)<63:
+			digeser = true
+			analog = ((p-pusat())/48).limit_length()
+			setelah = Callable()
+			tujuan = pemain
+			return
 		for i in range(tombol.size()-1,-1,-1):
 			if tombol[i][0].has_point(p):
-				var aksi:Callable = tombol[i][1]
-				aksi.call()
+				var pilihan:Callable = tombol[i][1]
+				efek.mainkan("pilih","menu")
+				pilihan.call()
 				return
 		if layar=="":
-			ketuk(p)
+			ketuk(e.position/skala)
 
 func _process(delta:float) -> void:
 	waktu += delta
 	queue_redraw()
+	efek.proses(delta,d,hidup.cuaca(d.hari),bergerak,naik,layar=="")
+	if aksi!="":
+		if waktu-mulai_aksi>=durasi:
+			var selesai := aksi
+			aksi = ""
+			if selesai=="tidur":
+				istirahat()
+		return
 	if layar!="":
 		return
 	detik += delta*d.laju
 	if detik>=1:
 		d.menit += int(detik)
 		detik = fmod(detik,1)
-		if d.menit>=1440:
-			istirahat(true)
-		elif d.menit in [1320,1321,1322,1323]:
-			info("Sudah malam. Pulang sebelum pukul 00.00!")
+		if d.menit>=1260:
+			tidur_malam()
+			return
+		if d.menit>=1200 and d.pesan_malam!=d.hari:
+			d.pesan_malam = d.hari
+			info("Pukul 21.00 kamu akan pulang untuk tidur.")
 	for w in warga:
 		w.jalan(d.menit,delta,warga,pemain,d.daerah,d.hari%7==0)
 	var arah := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
+	if digeser:
+		arah = analog if analog.length()>0.16 else Vector2.ZERO
 	if arah!=Vector2.ZERO:
-		pergi(pemain+arah*12)
+		pergi(pemain+arah*24)
+	elif digeser:
+		tujuan = pemain
 	bergerak = tujuan.distance_to(pemain)>1
 	if bergerak:
-		kiri = tujuan.x<pemain.x
-		pemain = pemain.move_toward(tujuan,delta*(136 if naik<0 else 250 if naik!=11 else 340))
+		langkah += delta*(analog.length() if digeser else 1.0)
+		if absf(tujuan.x-pemain.x)>0.1:
+			kiri = tujuan.x<pemain.x
+		pemain = pemain.move_toward(tujuan,delta*(analog.length() if digeser else 1.0)*(136 if naik<0 else 250 if naik!=11 else 340))
 	elif setelah.is_valid():
 		var tugas := setelah
 		setelah = Callable()
@@ -161,7 +243,7 @@ func _process(delta:float) -> void:
 func pergi(p:Vector2,aksi:Callable=Callable()) -> void:
 	var zona:Rect2 = [Rect2(186,242,575,230),Rect2(245,209,470,220),Rect2(150,190,660,210),Rect2(160,239,697,205),Rect2(232,268,496,192)][d.daerah]
 	tujuan = p.clamp(zona.position,zona.end)
-	if d.daerah==0 and p.y<270:
+	if d.daerah==0 and p.y<270 and (p.x<186 or p.x>761):
 		tujuan = Vector2(clampf(p.x,40,772),251)
 	setelah = aksi
 	titik = tujuan
@@ -173,6 +255,12 @@ func pindah(lokasi:int) -> void:
 	pemain = Vector2(480,259 if lokasi==0 else 364)
 	buka("")
 
+func tidur_malam() -> void:
+	batas = 0
+	if d.daerah!=3:
+		pindah(3)
+	adegan("tidur",2.4)
+
 func istirahat(pingsan:bool=false) -> void:
 	var pesan := hidup.tidur(pingsan)
 	pindah(3)
@@ -182,7 +270,7 @@ func istirahat(pingsan:bool=false) -> void:
 
 func ketuk(p:Vector2) -> void:
 	for w in warga:
-		if w.tempat==d.daerah and (w.posisi-Vector2(0,28)).distance_to(p)<33:
+		if w.tempat==d.daerah and not (w.id==d.pasangan and d.menit>=1200) and ((w.posisi-p)*skala-Vector2(0,28)).length()<34:
 			pergi(w.posisi+Vector2(38,0),bicara.bind(w.id))
 			return
 	match d.daerah:
@@ -212,6 +300,9 @@ func ketuk(p:Vector2) -> void:
 				pergi(p,pancing)
 				return
 		3:
+			if d.pasangan>=0 and d.menit>=1200 and p.distance_to(Vector2(240,313))<42:
+				bicara(d.pasangan)
+				return
 			if p.y<250 or p.x<155:
 				buka(["tidur","tv","dapur"][mini(2,int(maxf(p.x,0)/320))])
 				return
@@ -225,7 +316,13 @@ func ketuk(p:Vector2) -> void:
 	pergi(p)
 
 func bertani(i:int) -> void:
-	info(hidup.garap(i,alat))
+	var tenaga:int = d.tenaga
+	var pesan := hidup.garap(i,alat)
+	if d.tenaga!=tenaga or pesan.begins_with("+"):
+		naik = -1
+		adegan("panen" if pesan.begins_with("+") else ["gali","tanam","tanam","tanam","air"][alat],0.52)
+		efek.mainkan("air" if aksi=="air" else "gali")
+	info(pesan)
 
 func pungut() -> void:
 	if d.pungut==d.hari:
@@ -233,20 +330,25 @@ func pungut() -> void:
 		return
 	d.pungut = d.hari
 	d.kayu += 2
-	d.tenaga -= 3
+	d.tenaga -= 1
 	info("+2 kayu dari sekitar sumur")
 
 func pancing() -> void:
+	naik = -1
+	adegan("pancing",1.35)
+	efek.mainkan("air")
 	var ikan := "Tuna" if d.daerah==2 and randf()<0.5 else "Ikan"
 	hidup.tambah(ikan)
 	d.ikan += 1
-	d.tenaga -= 7
+	d.tenaga -= 3
 	info("+1 "+ikan)
 
 func bicara(i:int) -> void:
 	if warga[i].fase==5:
 		info(W.NAMA[i]+" sedang tidur.")
 		return
+	topik = 0
+	efek.mainkan("sapa","aksi",0.76+i*0.055)
 	orang = i
 	if d.sapa[i]!=d.hari:
 		d.sapa[i] = d.hari
@@ -273,45 +375,170 @@ func teks(isi:String,x:float,y:float,ukuran:int=18,warna:Color=HITAM,lebar:float
 	draw_string_outline(huruf,awal,isi,HORIZONTAL_ALIGNMENT_CENTER,lebar,ukuran,2,warna)
 	draw_string(huruf,awal,isi,HORIZONTAL_ALIGNMENT_CENTER,lebar,ukuran,warna)
 
-func tekan(r:Rect2,label:String,aksi:Callable,warna:Color=SUSU) -> void:
+func lambang(k:String,p:Vector2,s:float=30) -> void:
+	if ikon.has(k):
+		draw_texture_rect(ikon[k],Rect2(p-Vector2.ONE*s/2,Vector2.ONE*s),false)
+
+func tekan(r:Rect2,label:String,tindakan:Callable,warna:Color=SUSU) -> void:
 	kotak(r,warna)
-	teks(label,r.get_center().x,r.get_center().y,18,SUSU if warna==HIJAU else HITAM,r.size.x-12)
-	tombol.append([r,aksi])
+	var k := label.get_slice(" ",0)
+	if label.begins_with("5 "):
+		k = label.split(" ")[2] if "bibit" in label else "Pakan"
+	k = {"Kendaraan":"Sepeda","Turun":"Sepeda","Rumahku":"Rumah","Balai":"Kota","Ke":"Kebun","Ganti":"Pakaian","Buka":"Peta","Cara":"Panduan","Bekal":"Makan","Pulang":"Rumah","Mulai":"Slot","Lanjutkan":"Simpan","Beli":"Motor","Rakit":"Bengkel"}.get(k,k)
+	var ruang := 39 if ikon.has(k) else 0
+	if ruang:
+		lambang(k,Vector2(r.position.x+23,r.get_center().y))
+	var bagian := label.split("   /   ")
+	var sisa := 92 if bagian.size()>1 else 0
+	var warna_teks := SUSU if warna==HIJAU else HITAM
+	teks(bagian[0],r.get_center().x+(ruang-sisa)*0.5,r.get_center().y,17,warna_teks,r.size.x-ruang-sisa-13)
+	if sisa:
+		var harga := bagian[1].strip_edges()
+		var x := r.end.x-52
+		draw_rect(Rect2(x-41,r.position.y+9,83,r.size.y-18),Color("ca883333"))
+		if harga.is_valid_int():
+			lambang("Koin",Vector2(x-24,r.get_center().y),22)
+			teks(harga,x+11,r.get_center().y,17,HITAM,47)
+		else:
+			teks(harga,x,r.get_center().y,15,HITAM,80)
+	tombol.append([r,tindakan])
 
 func sosok(i:int,kaki:Vector2,ukuran:float,balik:bool=false) -> void:
 	var r := Rect2((kaki-Vector2(ukuran/2,ukuran)).round(),Vector2.ONE*ukuran)
 	if balik:
 		r.size.x *= -1
-	draw_texture_rect_region(ATLAS,r,gambar[i])
+	if i>=16:
+		bingkai_gerak(i-8,r)
+	else:
+		draw_texture_rect_region(ATLAS,r,gambar[i])
+
+func bingkai_gerak(i:int,r:Rect2) -> void:
+	var tinggi := [0,298,610,939,1254]
+	var y := i>>2
+	draw_texture_rect_region(GERAK,r,Rect2(i%4*313,tinggi[y],313,tinggi[y+1]-tinggi[y]))
 
 func tokoh(i:int,kaki:Vector2,gerak:bool,kendaraan:int=-1) -> void:
 	bayangan(kaki)
-	var tinggi := 69.0+sin(waktu*4)
+	# Titik kaki mengikuti dunia, tetapi proporsi tokoh selalu tetap.
+	draw_set_transform(kaki*skala-position-kaki)
+	gambar_tokoh(i,kaki,gerak,kendaraan)
+	draw_set_transform(-position,0,skala)
+
+func gambar_tokoh(i:int,kaki:Vector2,gerak:bool,kendaraan:int) -> void:
+	var tinggi := 70.0+sin(waktu*4)
+	if gerak and i<2 and kendaraan<0:
+		var r := Rect2(kaki-Vector2(36,72),Vector2(72,72))
+		if kiri:
+			r.size.x *= -1
+		bingkai_gerak(i*4+[0,1,2,3,2,1][int(langkah*15)%6],r)
+		return
 	if gerak:
-		tinggi += absf(sin(waktu*13))*5
+		kaki.y -= absf(sin(waktu*13))*4
 	if kendaraan>=0:
-		sosok(kendaraan,kaki,82,kiri)
-		kaki.y -= 36
-		tinggi = 59
+		var arah := -1 if kiri else 1
+		sosok(kendaraan,kaki,90,not kiri if kendaraan!=10 else kiri)
+		if kendaraan>=10:
+			for sisi in [-1,1]:
+				var pusat_roda := kaki+Vector2(sisi*26,-19)
+				for j in 5:
+					var sudut := j*TAU/5+langkah*arah*15
+					draw_line(pusat_roda,pusat_roda+Vector2.from_angle(sudut)*12,Color("e8ebe5cc"),1.3)
+			if kendaraan==11 and gerak:
+				for j in 5:
+					var a := fposmod(waktu*1.8+j*0.2,1.0)
+					draw_circle(kaki+Vector2(-arah*(38+52*a),-19-a*27),4+9*a,Color(0.87,0.88,0.93,0.68*(1-a)))
+		elif gerak:
+			for j in 3:
+				draw_circle(kaki+Vector2(-arah*(26+j*9),-absf(sin(waktu*7+j))*9),4,Color("ffd48e88"))
+		# Badan duduk di sadel, lutut mengikuti putaran pedal.
+		var pinggul := kaki-Vector2(0,47 if kendaraan>=10 else 54)
+		var kaki_depan := pinggul+Vector2(arah*6,17)
+		if kendaraan==10:
+			kaki_depan += Vector2.from_angle(arah*langkah*10)*6
+		var lutut := pinggul+Vector2(arah*12,6)
+		for bagian in [[pinggul,lutut],[lutut,kaki_depan]]:
+			draw_line(bagian[0],bagian[1],HITAM,9)
+			draw_line(bagian[0],bagian[1],Color("665046"),6)
+		draw_line(kaki_depan,kaki_depan+Vector2(arah*7,0),HITAM,7)
+		var sumber := Rect2(314,0 if i==0 else 298,313,190)
+		var kursi := Rect2(pinggul-Vector2(34,40),Vector2(68,42))
+		if kiri:
+			kursi.size.x *= -1
+		draw_texture_rect_region(GERAK,kursi,sumber)
+		return
 	sosok(i,kaki,tinggi,kiri and i<2)
 
+func tampil_aksi() -> void:
+	var t := clampf((waktu-mulai_aksi)/durasi,0,1)
+	var ayun := sin(t*PI)
+	var p := tujuan_aksi
+	if aksi=="tidur":
+		var lompat := minf(1,t*2.7)
+		p = p.lerp(Vector2(87,241),lompat)-Vector2(0,96*sin(lompat*PI))
+		sosok(d.rupa,p,76)
+		if lompat>=1:
+			kotak(Rect2(30,195,110,96),Color("af463a"))
+			for y in 4:
+				draw_line(Vector2(36,209+y*21),Vector2(133,209+y*21),EMAS,4)
+			teks("Z z z",146,157-20*t,24,SUSU)
+			draw_rect(AREA,Color(0.05,0.05,0.15,t*0.77))
+		return
+	if aksi=="pancing" and d.daerah==2:
+		p = Vector2(p.x,397)
+	var tangan := p+Vector2(13,-33)
+	bayangan(p)
+	bingkai_gerak(d.rupa*4+1,Rect2(p-Vector2(37,72-8*ayun),Vector2(73,72)))
+	match aksi:
+		"gali":
+			var ujung := tangan+Vector2.from_angle(-1.68+ayun*2.58)*42
+			draw_line(tangan,ujung,HITAM,7)
+			draw_line(tangan,ujung,Color("d99d51"),4)
+			draw_line(ujung+Vector2(-9,6),ujung+Vector2(8,-7),Color("697083"),9)
+			if t>0.42:
+				for j in 6:
+					draw_circle(p+Vector2(34+(j-3)*32*(t-0.42),-sin((t-0.42)*5)*(11+j*3)),3,Color("824326"))
+		"air":
+			lambang("Siram",tangan,33)
+			for j in 10:
+				var v := fposmod(2*t+j*0.1,1.0)
+				draw_circle(tangan+Vector2(8+v*22,33*v*v),2.5,Color.SKY_BLUE)
+		"masak":
+			lambang("Masak",tangan+Vector2(16,0),51)
+			draw_line(tangan+Vector2(sin(19*t)*16,-25),tangan+Vector2(11,4),HITAM,4)
+			for j in 4:
+				var v := fposmod(2*t+j*0.25,1.0)
+				draw_circle(tangan+Vector2(9+sin(v*9)*7,-10-47*v),5+4*v,Color(1,1,1,1-v))
+		"pancing":
+			var ujung := tangan+Vector2(45,-50+25*ayun)
+			var pelampung := Vector2(825,307) if d.daerah==0 else p+Vector2(93,43)
+			pelampung = tangan.lerp(pelampung,minf(1,ayun*2.2))
+			draw_line(tangan,ujung,HITAM,4)
+			draw_line(ujung,pelampung,Color.WHITE,1.6)
+			draw_arc(pelampung,10+sin(t*24)*4,0,TAU,20,Color.WHITE,2)
+			draw_circle(pelampung,5,Color.TOMATO)
+			if t>0.7:
+				lambang("Ikan",pelampung,31)
+		_:
+			lambang("Slot" if aksi=="tanam" else "Jual",tangan+Vector2(4,-24*ayun))
+
 func bayangan(p:Vector2) -> void:
-	draw_set_transform(p,0,Vector2(1,0.32))
+	draw_set_transform(p*skala-position,0,Vector2(1,0.32))
 	draw_circle(Vector2.ZERO,23,Color("361f2f73"))
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(-position,0,skala)
 
 func _draw() -> void:
 	tombol.clear()
 	var penuh := Rect2(-position,get_viewport_rect().size)
-	draw_texture_rect(KEBUN,penuh,false,Color("495653"))
+	draw_set_transform(-position,0,skala)
 	if layar in ["judul","slot","profil","timpa"]:
 		draw_texture_rect(KEBUN,AREA,false)
-		draw_rect(penuh,Color("20162c66"))
+		draw_rect(AREA,Color("20162c66"))
+		draw_set_transform(Vector2.ZERO)
 		if layar=="judul":
 			draw_texture_rect(LOGO,Rect2(240,10,480,320),false)
 			tekan(Rect2(342,340,276,54),"Mulai berkebun",pilih_slot.bind(true),EMAS)
 			tekan(Rect2(342,406,276,54),"Lanjutkan",pilih_slot.bind(false),HIJAU)
-			teks("MUHAMMAD ARIF TRIYANA    •    v0.1.0",480,502,15,SUSU)
+			teks("MUHAMMAD ARIF TRIYANA    •    v0.2.0",480,502,15,SUSU)
 		else:
 			menu_awal()
 	else:
@@ -322,28 +549,35 @@ func _draw() -> void:
 			var n:int = d.daerah-1
 			draw_texture_rect_region(DESA,AREA,Rect2(n%2*836,(n>>1)*470,836,470))
 		for w in warga:
-			if w.tempat==d.daerah:
-				tokoh(w.id+2,w.posisi,w.bergerak)
-				var kata:String = W.NAMA[w.id] if w.kegiatan in ["Berjalan","Jalan pagi"] else w.kegiatan
+			if w.tempat==d.daerah and not (w.id==d.pasangan and d.menit>=1200):
+				tokoh(w.rupa(),w.posisi,w.bergerak)
+				draw_set_transform(w.posisi*skala-position-w.posisi)
+				var kata:String = w.kegiatan if w.kegiatan not in ["Berjalan","Jalan pagi","Bekerja"] else W.NAMA[w.id]
 				draw_rect(Rect2(w.posisi-Vector2(45,99),Vector2(90,23)),Color("382032de"))
-				teks(kata,w.posisi.x,w.posisi.y-88,14,SUSU)
+				teks(kata,w.posisi.x,w.posisi.y-88,14,SUSU,85)
+				draw_set_transform(-position,0,skala)
 		if d.daerah==3:
 			if d.pasangan>=0 and d.menit>=1200:
-				tokoh(2+d.pasangan,Vector2(240,344),false)
+				tokoh(warga[d.pasangan].rupa(),Vector2(240,344),false)
 			if d.anak:
 				sosok(1,Vector2(315,350),43)
 		if bergerak:
 			draw_arc(tujuan,13,0,TAU,20,SUSU,3)
-		tokoh(d.rupa,pemain,bergerak,naik)
+		if aksi=="":
+			tokoh(d.rupa,pemain,bergerak,naik)
+		else:
+			tampil_aksi()
 		if d.daerah!=3:
 			cuaca()
-		hud()
+		draw_set_transform(Vector2.ZERO)
+		if aksi!="tidur":
+			hud()
 		if layar!="":
 			draw_rect(penuh,Color("2115289c"))
 			tombol.clear()
 			menu()
 	if waktu<batas:
-		var y := 103 if layar=="" else 508
+		var y := 106-tepi.y if layar=="" else 508.0
 		kotak(Rect2(225,y-19,510,38),HIJAU)
 		teks(kabar,480,y,17,SUSU,490)
 
@@ -376,35 +610,69 @@ func cuaca() -> void:
 		draw_rect(AREA,Color(0.68,0.22,0.06,0.19))
 	if d.menit>=1110:
 		draw_rect(AREA,Color(0.04,0.06,0.25,minf(0.56,(d.menit-1110)/300.0)))
+	var jenis := hidup.cuaca(d.hari)
+	if jenis in ["Kabut","Berawan","Angin"]:
+		draw_rect(AREA,Color("d3e5ed61") if jenis=="Kabut" else Color("3844752b"))
+		if jenis=="Angin":
+			for i in 19:
+				lambang("Angin",Vector2(fposmod(i*135+waktu*168,960),i*27+sin(waktu+i)*12),21)
+	if jenis=="Badai":
+		draw_rect(AREA,Color("16244766"))
+		if efek.petir<0.22:
+			draw_polyline(PackedVector2Array([Vector2(631,0),Vector2(557,94),Vector2(599,86),Vector2(548,166)]),SUSU,5)
 	if hidup.hujan(d.hari):
 		draw_rect(AREA,Color("3b507239"))
-		for i in 125:
+		for i in (315 if jenis=="Badai" else 125):
 			var p := Vector2(fposmod(i*173-waktu*55,960),fposmod(i*219+waktu*387,540))
 			draw_line(p,p+Vector2(-2,10),Color("c1eeff99"),1.6)
 
 func hud() -> void:
-	kotak(Rect2(13,12,223,68))
-	sosok(d.rupa,Vector2(50,76),62)
-	teks(d.nama,148,34,20,HITAM,130)
-	draw_rect(Rect2(84,53,135,15),HITAM)
-	draw_rect(Rect2(86,55,1.31*d.tenaga,11),Color("68ba48"))
-	tekan(Rect2(249,16,196,49),LOKASI[d.daerah]+"  ›",buka.bind("peta"),HIJAU)
-	tekan(Rect2(572,12,231,61),"Hari %d   %02d:%02d   %s"%[d.hari,int(d.menit/60.0),d.menit%60,"Rintik" if hidup.hujan(d.hari) else "Cerah"],buka.bind("kalender"))
-	kotak(Rect2(813,12,133,61),EMAS)
-	teks("%d koin"%d.uang,880,43,19,HITAM,120)
+	var x := 14-tepi.x
+	var kanan := 946+tepi.x
+	var y := 13-tepi.y
+	var bawah := 473+tepi.y
+	var sela := minf(121.0,(kanan-x-321)/5.0)
+	kotak(Rect2(x,y,215,66))
+	sosok(d.rupa,Vector2(x+34,y+65),60)
+	teks(d.nama,x+134,y+21,18,HITAM,136)
+	draw_rect(Rect2(x+69,y+39,133,14),HITAM)
+	draw_rect(Rect2(x+71,y+41,1.29*d.tenaga,10),Color("68ba48"))
+	tekan(Rect2(x+226,y,181+minf(tepi.x,0),62),LOKASI[d.daerah],buka.bind("peta"),HIJAU)
+	var cuaca_hari := hidup.cuaca(d.hari)
+	var jam := Rect2(kanan-366-minf(tepi.x,0),y,224+minf(tepi.x,0),63)
+	kotak(jam)
+	lambang(cuaca_hari,jam.position+Vector2(32,31),40)
+	teks("Hari %d   %02d:%02d"%[d.hari,int(d.menit/60.0),d.menit%60],jam.position.x+jam.size.x/2+24,y+20,19,HITAM,jam.size.x-63)
+	teks(cuaca_hari+" hari ini",jam.position.x+jam.size.x/2+24,y+44,15,HIJAU,jam.size.x-63)
+	tombol.append([jam,buka.bind("kalender")])
+	kotak(Rect2(kanan-132,y,132,63),EMAS)
+	lambang("Koin",Vector2(kanan-105,y+31),32)
+	teks(str(d.uang),kanan-46,y+31,20,HITAM,79)
 	for i in 4:
-		tekan(Rect2(852,189+61*i,95,51),["Tas","Peta","Jurnal","Menu"][i],buka.bind(["tas","peta","jurnal","menu"][i]))
-	tekan(Rect2(14,476,141,51),"Turun" if naik>=0 else "Kendaraan",kendaraan)
+		var r := Rect2(kanan-79,120+84*i,79,76)
+		kotak(r)
+		lambang(["Tas","Peta","Jurnal","Menu"][i],r.get_center()-Vector2(0,11),36)
+		teks(["Tas","Peta","Jurnal","Menu"][i],r.get_center().x,r.end.y-16,16)
+		tombol.append([r,buka.bind(["tas","peta","jurnal","menu"][i])])
+	var makan := hidup.waktu_makan()
+	tekan(Rect2(430,y,138,62),"Bekal "+["pagi","siang","malam"][makan] if d.makan[makan]!=d.hari else "Makan selesai",santap,EMAS if d.makan[makan]!=d.hari else SUSU)
+	if d.analog:
+		draw_circle(pusat(),59,Color("26172c72"))
+		draw_arc(pusat(),56,0,TAU,48,Color("fff4c893"),3)
+		draw_circle(pusat()+analog*35,24,Color("ffdfa5e6"))
+		draw_arc(pusat()+analog*35,24,0,TAU,36,HITAM,3)
+	tekan(Rect2(x,bawah,148,54),"Turun" if naik>=0 else "Kendaraan",kendaraan)
 	if d.daerah==0:
 		for i in 5:
-			var r := Rect2(164+i*122,476,116,51)
+			var r := Rect2(476+(i-2.5)*sela,bawah,sela-6,54)
 			tekan(r,["Cangkul","Tomat","Padi","Cabai","Siram"][i],pilih_alat.bind(i),EMAS if i==alat else SUSU)
-			if i in [1,2,3]:
-				sosok(12+i,Vector2(r.position.x+14,492),31)
-		tekan(Rect2(777,476,169,51),"Kandang",buka.bind("ternak"),HIJAU)
+		tekan(Rect2(kanan-157,bawah,157,54),"Kandang",buka.bind("ternak"),HIJAU)
 	else:
-		tekan(Rect2(362,472,236,55),["","Jual beli","Pancing","Rumahku","Balai kota"][d.daerah],pancing if d.daerah==2 else buka.bind(["","pasar","","rumah","pesta"][d.daerah]),EMAS)
-		tekan(Rect2(771,476,175,51),"Ke kebun",pindah.bind(0))
+		tekan(Rect2(362,bawah,236,54),["","Jual beli","Pancing","Rumahku","Balai kota"][d.daerah],pancing if d.daerah==2 else buka.bind(["","pasar","","rumah","pesta"][d.daerah]),EMAS)
+		tekan(Rect2(kanan-175,bawah,175,54),"Ke kebun",pindah.bind(0))
+
+func santap() -> void:
+	info(hidup.santap())
 
 func kendaraan() -> void:
 	if naik>=0:
@@ -441,7 +709,7 @@ func mulai(pertama:bool) -> void:
 		d.nama = nama.text.strip_edges() if nama.text.strip_edges()!="" else "Arif"
 	naik = -1
 	alat = 0
-	warga = [W.new(0),W.new(1),W.new(2)]
+	warga = range(W.NAMA.size()).map(func(i): return W.new(i))
 	pindah(d.daerah)
 	suara.volume_db = [-80,-22,-14,-6][d.musik]
 	if pertama:
@@ -470,7 +738,18 @@ func menu_awal() -> void:
 			bingkai("Pilih lahan baru" if baru else "Lanjutkan kisah")
 			for i in 3:
 				var s:Dictionary = daftar[i]
-				lebar(i+1,"Slot %d   •   "%[i+1]+("Kosong" if s.is_empty() else "%s    /    Hari %d    /    %d koin"%[s.nama,s.hari,s.uang]),pilih.bind(i))
+				var r := Rect2(180,150+i*95,600,81)
+				kotak(r,SUSU)
+				if s.is_empty():
+					lambang("Slot",Vector2(230,r.get_center().y),52)
+				else:
+					sosok(s.rupa,Vector2(230,r.end.y-6),68)
+				teks("Lahan %d"%[i+1],335,r.get_center().y,21)
+				teks("Belum ditanami" if s.is_empty() else "%s    •    Hari %d"%[s.nama,s.hari],530,r.get_center().y,18,HIJAU,218)
+				if not s.is_empty():
+					lambang("Koin",Vector2(669,r.get_center().y),26)
+					teks(str(s.uang),722,r.get_center().y,17,HITAM,70)
+				tombol.append([r,pilih.bind(i)])
 		"timpa":
 			bingkai("Mulai lagi?")
 			baris("Kebun lama di slot %d akan diganti saat kamu mulai."%slot,2)
@@ -486,7 +765,7 @@ func menu_awal() -> void:
 func menu() -> void:
 	match layar:
 		"menu":
-			bingkai("Lembah Senja    /    Slot %d"%slot)
+			bingkai("Lembah Senja   •   Slot %d"%slot)
 			for i in 8:
 				opsi(i,["Kalender","Warga","Keluarga","Bengkel","Pengaturan","Panduan","Kredit","Pakaian"][i],buka.bind(["kalender","warga","keluarga","bengkel","atur","panduan","kredit","baju"][i]))
 			opsi(8,"Simpan",simpan,true)
@@ -498,19 +777,20 @@ func menu() -> void:
 				opsi(6+i,["Jaket biru","Caping"][i],func(): d.rupa=i; buka(""))
 		"panduan":
 			bingkai("Catatan Mbah")
-			var panduan := ["Ketuk tanah untuk berjalan. Ketuk tanaman matang untuk panen.","Pilih Cangkul, ketuk petak kosong, pilih bibit, lalu ketuk lagi.","Siram tiap hari. Titik biru berarti tanaman masih perlu air.","Ketuk sumur untuk kayu, sungai untuk ikan, warga untuk menyapa.","Ketuk Jurnal untuk menyelesaikan bab dan menerima hadiah.","Lewat Peta, kunjungi pasar untuk belanja atau menjual hasil.","Tidur di rumah sebelum tengah malam dan jaga tenaga.","Simpanan otomatis dibuat saat tidur. Simpan manual lewat Menu."]
+			var panduan := ["Ketuk tanah untuk berjalan. Ketuk tanaman matang untuk panen.","Pilih Cangkul, ketuk petak kosong, pilih bibit, lalu ketuk lagi.","Siram tiap hari. Titik biru berarti tanaman masih perlu air.","Ketuk sumur untuk kayu, sungai untuk ikan, warga untuk menyapa.","Ketuk Jurnal untuk menyelesaikan bab dan menerima hadiah.","Lewat Peta, kunjungi pasar untuk belanja atau menjual hasil.","Tidur di rumah sebelum pukul 21.00 dan jaga tenaga.","Simpanan otomatis dibuat saat tidur. Simpan manual lewat Menu."]
 			for i in panduan.size():
 				baris(panduan[i],i)
 			lebar(4,"Buka peta",buka.bind("peta"))
 		"atur":
 			bingkai("Pengaturan")
-			lebar(0,"Volume musik   •   "+["Mati","Pelan","Sedang","Keras"][d.musik],volume)
+			opsi(0,"Volume musik   •   "+["Mati","Pelan","Sedang","Keras"][d.musik],volume)
+			opsi(1,"Volume efek   •   "+["Mati","Pelan","Sedang","Keras"][d.efek],func(): d.efek=(d.efek+1)%4)
 			lebar(1,"Lagu berikutnya   •   "+LAGU[lagu],berikut)
 			lebar(2,"Jam desa   •   %d menit per detik"%d.laju,func(): d.laju=d.laju%4+1)
 			lebar(3,"Paket bonus Lombok   •   "+("Aktif" if d.bonus else "Nonaktif"),func(): d.bonus=not d.bonus)
-			baris("Bonus lokal membuka resep pepes dan harga cabai ekstra.",9)
+			lebar(4,"Analog   •   "+("Aktif" if d.analog else "Nonaktif"),func(): d.analog=not d.analog)
 		"kredit":
-			bingkai("Lembah-Senja   •   0.1.0")
+			bingkai("Lembah-Senja   •   0.2.0")
 			baris("© Muhammad Arif Triyana   •   Godot Engine 4.5.1",0)
 			baris("Musik oleh Kevin MacLeod (incompetech.com)",2)
 			for i in 4:
@@ -532,10 +812,20 @@ func menu() -> void:
 		"jurnal":
 			var bab:Array = K.CERITA[d.bab]
 			bingkai("Bab %d   •   "%[d.bab+1]+bab[0])
-			draw_multiline_string(ThemeDB.fallback_font,Vector2(197,168),bab[1],HORIZONTAL_ALIGNMENT_LEFT,565,21,-1,HITAM)
-			baris(bab[2]+("   •   %d"%hidup.kemajuan() if d.bab<4 else ""),5)
+			draw_multiline_string(ThemeDB.fallback_font,Vector2(186,155),bab[1],HORIZONTAL_ALIGNMENT_LEFT,585,17,4,HITAM)
+			kotak(Rect2(179,245,601,67))
+			lambang(["Tomat","Ikan","Masak","Warga","Tuntaskan"][d.bab],Vector2(219,279),41)
+			teks(bab[2],440,272,19,HITAM,385)
 			if d.bab<4:
-				lebar(3,"Tuntaskan bab   •   +150 koin",bab_baru)
+				var target:int = [3,2,1,3][d.bab]
+				var jumlah := mini(target,hidup.kemajuan())
+				teks("%d dari %d"%[jumlah,target],698,276,18,HIJAU)
+				draw_rect(Rect2(258,292,362,8),Color("dbbd8a"))
+				draw_rect(Rect2(258,292,362.0*jumlah/target,8),HIJAU)
+				if jumlah>=target:
+					lebar(3,"Tuntaskan bab   •   +150 koin",bab_baru)
+				else:
+					lebar(3,["Ke kebun","Pancing di Teluk Biru","Masak di rumah","Warga desa"][d.bab],buka.bind("warga") if d.bab==3 else pindah.bind([0,2,3,0][d.bab]))
 			lebar(4,"Cara bermain",buka.bind("panduan"))
 		"kalender":
 			bingkai("Musim "+hidup.musim()+"   •   Tahun %d"%[1+int((d.hari-1)/56.0)])
@@ -545,7 +835,7 @@ func menu() -> void:
 				kotak(r,EMAS if awal+i==d.hari else Color("addce1") if hidup.hujan(awal+i) else SUSU)
 				teks(str(awal+i)+("*" if i%7==6 else ""),r.get_center().x,r.get_center().y)
 			baris("Biru = hujan    •    * = festival di Kota Aruna",8)
-			baris("Berikutnya    /    "+hidup.acara(d.hari+(7-d.hari%7)%7),9)
+			baris("Berikutnya   •   "+hidup.acara(d.hari+(7-d.hari%7)%7),9)
 		"pesta":
 			bingkai("Balai Kota Aruna")
 			if d.hari%7==0:
@@ -607,7 +897,7 @@ func festival() -> void:
 	d.pesta = d.hari
 	d.uang += 100
 	d.tenaga = 100
-	for i in 3:
+	for i in warga.size():
 		d.hati[i] += 1
 	info("Kenduri bersama! +100 koin dan +1 hati semua warga")
 
@@ -616,15 +906,22 @@ func tunggang(i:int) -> void:
 		info("Motor ada di Bengkel, ternak di pasar.")
 		return
 	naik = i
+	if i in [8,9]:
+		efek.mainkan("horse" if i==8 else "kerbau","hewan")
 	buka("")
 
 func sosial() -> void:
 	if layar=="warga":
 		bingkai("Tetangga")
-		for i in 3:
+		for i in warga.size():
 			var w = warga[i]
-			lebar(i+1,"%s  /  %d hati  /  %s  /  %s"%[W.NAMA[i],d.hati[i],LOKASI[w.tempat],w.kegiatan],pindah.bind(w.tempat))
-		baris("Ketuk nama untuk pergi ke lokasinya.",9)
+			var lokasi:int = 3 if i==d.pasangan and d.menit>=1200 else w.tempat
+			var r := Rect2(164+i%3*213,134+floori(i/3.0)*81,205,73)
+			kotak(r)
+			sosok(w.rupa(),r.position+Vector2(34,66),59)
+			teks(W.NAMA[i]+"  •  %d hati"%d.hati[i],r.position.x+130,r.position.y+22,16,HITAM,138)
+			teks(LOKASI[lokasi],r.position.x+130,r.position.y+49,15,HIJAU,137)
+			tombol.append([r,pindah.bind(lokasi)])
 	elif layar=="keluarga":
 		bingkai("Keluarga")
 		if d.pasangan<0:
@@ -634,11 +931,44 @@ func sosial() -> void:
 			baris("Anak  •  Senja" if d.anak else "Si kecil hadir tujuh hari setelah pernikahan.",4)
 	else:
 		bingkai("%s    •    %d hati"%[W.NAMA[orang],d.hati[orang]])
-		sosok(2+orang,Vector2(260,310),156)
-		draw_multiline_string(ThemeDB.fallback_font,Vector2(364,185),W.KISAH[orang][mini(2,int(d.hati[orang]/3.0))],HORIZONTAL_ALIGNMENT_LEFT,390,20,-1,HITAM)
-		lebar(3,"Hadiahkan "+W.SUKA[orang]+"    •    +2 hati",hadiah)
+		sosok(warga[orang].rupa(),Vector2(260,310),156)
+		var obrolan:String = W.KISAH[orang][mini(2,int(d.hati[orang]/3.0))]
+		if topik==1:
+			obrolan = "Hari ini "+hidup.cuaca(d.hari).to_lower()+". "+("Tanamanmu dapat air gratis!" if hidup.hujan(d.hari) else "Jangan lupa cek tanah sebelum tidur.")
+		elif topik==3:
+			var barang := pesanan()
+			obrolan = "Terima kasih, pesananku sudah datang!" if d.kirim[orang]==d.hari else "Bisa bawakan satu "+barang.to_lower()+"? Kubayar %d koin."%[harga_jual(barang)+20]
+		elif topik==2:
+			obrolan = "Aku paling suka "+W.SUKA[orang].to_lower()+". "+("Terima kasih untuk hadiahmu tadi!" if d.kado[orang]==d.hari else W.KISAH[orang][(d.hari+orang)%3])
+		draw_multiline_string(ThemeDB.fallback_font,Vector2(345,159),obrolan,HORIZONTAL_ALIGNMENT_LEFT,415,18,4,HITAM)
+		tekan(Rect2(344,250,202,52),"Tanya cuaca",tanya.bind(1))
+		tekan(Rect2(552,250,218,52),"Tanya kesukaan",tanya.bind(2))
+		if topik==3:
+			lebar(3,"Antarkan "+pesanan()+"   •   Stok %d"%d.isi.get(pesanan(),0),antar)
+		else:
+			lebar(3,"Hadiahkan "+W.SUKA[orang]+"    •    +2 hati",hadiah)
 		if d.pasangan<0:
-			lebar(4,"Lamar    •    10 hati dan 300 koin",lamar)
+			opsi(8,"Lamar   •   10 hati + 300 koin",lamar)
+		opsi(9,"Tanya pesanan",tanya.bind(3),true)
+
+func pesanan() -> String:
+	return ["Padi","Telur","Ikan","Tomat","Susu","Cabai"][(d.hari+orang)%6]
+
+func antar() -> void:
+	var barang := pesanan()
+	if d.kirim[orang]==d.hari or d.isi.get(barang,0)<1:
+		info("Sudah diantar." if d.kirim[orang]==d.hari else "Belum ada "+barang+" di tas.")
+		return
+	hidup.tambah(barang,-1)
+	d.kirim[orang] = d.hari
+	d.hati[orang] += 1
+	d.uang += harga_jual(barang)+20
+	efek.mainkan("sapa")
+	info("+%d koin dan +1 hati"%[harga_jual(barang)+20])
+
+func tanya(i:int) -> void:
+	topik = i if topik!=i else 0
+	efek.mainkan("sapa","aksi",0.8+orang*0.054)
 
 func hadiah() -> void:
 	var barang:String = W.SUKA[orang]
@@ -675,14 +1005,14 @@ func ekonomi() -> void:
 			bingkai("Ketuk untuk jual satu   •   %d koin"%d.uang if layar=="jual" else "Tas    •    Ketuk untuk makan")
 			var i := 0
 			for barang in K.HARGA:
-				opsi(i,"%s × %d"%[barang,d.isi.get(barang,0)]+("    /    %d koin"%harga_jual(barang) if layar=="jual" else ""),pakai.bind(barang))
+				tekan(Rect2(178+i%2*308,132+floori(i/2.0)*54,296,46),"%s × %d"%[barang,d.isi.get(barang,0)]+("   /   %d"%harga_jual(barang) if layar=="jual" else ""),pakai.bind(barang))
 				i += 1
 			baris("Bibit tomat %d   •   Padi %d   •   Cabai %d   •   Kayu %d   •   Pakan %d"%[d.bibit[0],d.bibit[1],d.bibit[2],d.kayu,d.pakan],9)
 		"ternak":
 			bingkai("Kandang    •    %d pakan"%d.pakan)
 			for i in 5:
 				var hasil:String = K.PRODUK[i] if i<3 else "Tunggangi"
-				lebar(i,K.TERNAK[i]+"    /    "+("Belum punya" if not d.hewan[i] else "Sudah diberi makan" if d.rawat[i]==d.hari and i<3 else hasil),rawat.bind(i))
+				lebar(i,K.TERNAK[i]+"   •   "+("Belum punya" if not d.hewan[i] else "Sudah diberi makan" if d.rawat[i]==d.hari and i<3 else hasil),rawat.bind(i))
 		"rumah":
 			bingkai("Rumah Mbah")
 			lebar(0,"Tidur sampai pagi",buka.bind("tidur"))
@@ -691,23 +1021,59 @@ func ekonomi() -> void:
 			lebar(3,"Ganti baju",buka.bind("baju"))
 			lebar(4,"Keluarga",buka.bind("keluarga"))
 		"tv":
-			bingkai("TV Senja   /   Kabar desa")
-			baris("Besok "+("turun hujan. Simpan penyirammu." if hidup.hujan(d.hari+1) else "cerah. Jangan lupa siram tanaman."),2)
-			baris("Harga unggulan hari ini    •    "+K.TANAMAN[d.hari%3]+" +10 koin",4)
-			baris("Pekan ini    •    "+hidup.acara(d.hari+(7-d.hari%7)%7),6)
+			siaran()
 		"tidur":
 			bingkai("Akhiri hari?")
 			baris("Tanaman yang disiram tumbuh satu tahap saat kamu tidur.",2)
-			lebar(3,"Tidur dan simpan otomatis",istirahat)
+			lebar(3,"Tidur dan simpan otomatis",tidur_malam)
 		"dapur":
 			bingkai("Dapur")
-			lebar(1,"Nasi goreng    /    Padi + Telur",masak.bind(false))
-			lebar(2,"Pepes    /    Cabai + Ikan    •    Paket Lombok",masak.bind(true))
+			lebar(1,"Nasi goreng   •   Padi + Telur",masak.bind(false))
+			lebar(2,"Pepes   •   Cabai + Ikan    •    Paket Lombok",masak.bind(true))
 		"bengkel":
 			bingkai("Bengkel   •   %d kayu"%d.kayu)
-			lebar(1,"Rakit irigasi    /    8 kayu + 150 koin",rakit)
-			lebar(2,"Beli motor    /    500 koin",beli.bind(9,500))
+			lebar(1,"Rakit irigasi   •   8 kayu + 150 koin",rakit)
+			lebar(2,"Beli motor   /   500",beli.bind(9,500))
 			baris("Kumpulkan kayu di sumur, sekali per hari.",8)
+
+func jeda_siaran() -> void:
+	if jeda_tv<0:
+		jeda_tv = waktu
+	else:
+		mulai_tv += waktu-jeda_tv
+		jeda_tv = -1
+
+func siaran() -> void:
+	bingkai("TV Senja   •   Kabar desa")
+	var t := fposmod((jeda_tv if jeda_tv>=0 else waktu)-mulai_tv,18)
+	var babak := int(t/6)
+	var berita := ["Prakiraan besok","Dari Pasar Wangi","Agenda Kota Aruna"]
+	var judul := ["Besok "+hidup.cuaca(d.hari+1).to_lower(),K.TANAMAN[d.hari%3]+" naik 10 koin",hidup.acara(d.hari+(7-d.hari%7)%7)]
+	var layar_tv := Rect2(183,136,594,253)
+	kotak(layar_tv,HITAM)
+	var bidang := layar_tv.grow(-6)
+	if babak==0:
+		draw_texture_rect_region(KEBUN,bidang,Rect2(t*25,40,1470,745))
+	else:
+		draw_texture_rect_region(DESA,bidang,Rect2(Vector2(836,470)*(babak-1)+Vector2(fmod(t,6)*12,0),Vector2(745,415)))
+	draw_rect(bidang,Color("17284041"))
+	var pusat_berita := Vector2(580,239)
+	kotak(Rect2(438,156,295,165),Color("fbecd6ee"))
+	teks(berita[babak],585,182,19)
+	lambang([hidup.cuaca(d.hari+1),K.TANAMAN[d.hari%3],"Kalender"][babak],pusat_berita+Vector2(0,sin(t*4)*4),74)
+	teks(judul[babak],585,296,18,HIJAU,270)
+	sosok(23,Vector2(303+4*sin(t*4),358),205+4*sin(t*10))
+	draw_rect(Rect2(189,327,582,56),Color("153646"))
+	teks("INTAN    •    TV SENJA",309,355,18,SUSU)
+	teks(["Cuaca dari lereng bukit","Langsung dari pasar","Sepekan di lembah"][babak],593,355,17,EMAS)
+	draw_rect(Rect2(189,378,582*t/18,5),EMAS)
+	opsi(8,"Jeda" if jeda_tv<0 else "Lanjutkan",jeda_siaran)
+	opsi(9,"Berita berikutnya",berita_lanjut.bind(babak),true)
+
+func berita_lanjut(babak:int) -> void:
+	mulai_tv = waktu-6*((babak+1)%3)
+	jeda_tv = -1
+	efek.mainkan("berita")
 
 func harga_jual(barang:String) -> int:
 	var ekstra := 10 if barang==K.TANAMAN[d.hari%3] else 0
@@ -754,6 +1120,8 @@ func rawat(i:int) -> void:
 	elif d.pakan<1 or d.rawat[i]==d.hari:
 		info("Perlu pakan. Beri makan sekali per hari.")
 	else:
+		if i<2:
+			efek.mainkan("chicken" if i==0 else "cow","hewan")
 		d.pakan -= 1
 		d.rawat[i] = d.hari
 		hidup.tambah(K.PRODUK[i])
@@ -782,10 +1150,15 @@ func masak(pepes:bool) -> void:
 	var hasil := "Pepes" if pepes else "Nasi goreng"
 	hidup.tambah(hasil)
 	d.masak += 1
+	pemain = Vector2(737,252)
+	adegan("masak",1.65)
+	efek.mainkan("masak")
 	info(hasil+" siap disantap!")
 
 func potret() -> void:
-	for halaman in ["judul","","peta","pasar","bicara","jurnal","kalender","profil","rumah"]:
+	for halaman in ["judul","","peta","pasar","bicara","jurnal","kalender","profil","rumah","menu","tas","warga","tv","slot"]:
+		if halaman=="slot":
+			baru = true
 		if halaman=="pasar":
 			pindah(1)
 		if halaman=="rumah":
@@ -793,5 +1166,9 @@ func potret() -> void:
 		buka(halaman)
 		await get_tree().create_timer(0.35).timeout
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("res://dok/"+("kebun" if halaman=="" else halaman)+".png")
+		get_viewport().get_texture().get_image().save_png(("res://rilis/" if "--uji-layar" in OS.get_cmdline_user_args() else "res://dok/")+("kebun" if halaman=="" else halaman)+".png")
+	suara.stop()
+	for p in efek.kanal.values():
+		p.stop()
+	await get_tree().create_timer(0.3).timeout
 	get_tree().quit()

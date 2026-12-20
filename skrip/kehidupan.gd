@@ -22,17 +22,45 @@ var data := {
 	"kayu":0,"daerah":0,"bonus":false,"pungut":0,"motor":false
 }
 
+const TAMBAHAN := {"kirim":[0,0,0,0,0,0,0,0,0,0,0],"makan":[0,0,0],"analog":true,"efek":2,"pesan_malam":0}
+
+func lengkapi(isi:Dictionary) -> void:
+	isi.merge(TAMBAHAN.duplicate(true))
+	for kunci in ["hati","sapa","kado"]:
+		while isi[kunci].size()<11:
+			isi[kunci].append(0)
+
 func _init() -> void:
+	lengkapi(data)
 	for i in 48:
 		data.petak.append([-1,0,false])
 	for i in [0,1,2,12,13,14,8,9,10,20,21,22]:
 		data.petak[i] = [0 if i%12<4 else 1,UMUR[0 if i%12<4 else 1] if i<12 else 1,true]
 
 func musim() -> String:
-	return "Hujan" if (data.hari-1)%56<28 else "Kemarau"
+	return ["Hujan","Pancaroba","Kemarau","Angin"][int((data.hari-1)%56/14.0)]
+
+func cuaca(hari:int) -> String:
+	var pola := [
+		"Cerah Hujan Berawan Hujan Badai Kabut Cerah",
+		"Hujan Angin Cerah Berawan Kabut Badai Cerah",
+		"Cerah Cerah Angin Cerah Berawan Cerah Cerah",
+		"Angin Kabut Berawan Angin Hujan Badai Cerah"]
+	return pola[int((hari-1)%56/14.0)].split(" ")[(hari-1)%7]
 
 func hujan(hari:int) -> bool:
-	return (hari-1)%56<28 and hari%7 in [2,4,5]
+	return cuaca(hari) in ["Hujan","Badai"]
+
+func waktu_makan() -> int:
+	return 0 if data.menit<660 else 1 if data.menit<1020 else 2
+
+func santap() -> String:
+	var i := waktu_makan()
+	if data.makan[i]==data.hari:
+		return "Sudah makan. Bekal berikutnya tersedia nanti."
+	data.makan[i] = data.hari
+	data.tenaga = mini(100,data.tenaga+25)
+	return "Bekal habis disantap. Tenaga %d/100"%data.tenaga
 
 func acara(hari:int) -> String:
 	return ACARA[int(hari/7.0-1)%4] if hari%7==0 else ""
@@ -64,7 +92,7 @@ func garap(i:int,alat:int) -> String:
 		if p[0]>=0:
 			return "%s • %d/%d hari • %s"%[TANAMAN[p[0]],p[1],UMUR[p[0]],"basah" if p[2] else "perlu air"]
 		return "Pilih bibit." if p[0]==-2 else "Cangkul tanah dulu."
-	data.tenaga -= 2
+	data.tenaga -= 1
 	return ["Tanah gembur","Tomat ditanam","Padi ditanam","Cabai ditanam","Sudah disiram"][alat]
 
 func tidur(pingsan:bool=false) -> String:
@@ -107,6 +135,8 @@ func muat(slot:int) -> bool:
 		var berkas := FileAccess.open("user://kebun%d.dat%s"%[slot,akhiran],FileAccess.READ)
 		if berkas:
 			var isi = berkas.get_var()
+			if isi is Dictionary and isi.has_all(["hati","sapa","kado"]):
+				lengkapi(isi)
 			if isi is Dictionary and isi.has_all(data.keys()) and isi.petak.size()==48:
 				data = isi
 				return true

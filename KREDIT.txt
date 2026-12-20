@@ -36,3 +36,20 @@ https://incompetech.com/music/royalty-free/mp3-royaltyfree/Fluffing%20a%20Duck.m
 
 Monkeys Spinning Monkeys
 https://incompetech.com/music/royalty-free/mp3-royaltyfree/Monkeys%20Spinning%20Monkeys.mp3
+
+Tambahan versi 0.2.0
+Ikon Twemoji, Twitter dan kontributor Twemoji, CC BY 4.0.
+https://github.com/jdecked/twemoji — ikon/GRAFIS.txt
+Audio Animalia oleh ElCeejo (MIT), lihat bunyi/ANIMALIA.txt
+https://github.com/ElCeejo/animalia/tree/main/sounds
+chicken.ogg = animalia_chicken.ogg, cow.ogg = animalia_cow.ogg,
+horse.ogg = animalia_horse_idle.1.ogg. Nama berkas disingkat.
+kokok.ogg — Rooster crowing.oga, Georgethewriter, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Rooster_crowing.oga
+https://creativecommons.org/licenses/by-sa/3.0/ — audio utuh, ekstensi diganti.
+kerbau.ogg — Buffalo.wav oleh __O, CC0 1.0
+https://freesound.org/people/__O/sounds/325915/
+https://creativecommons.org/publicdomain/zero/1.0/
+Cuplikan audio diubah menjadi mono dengan penyesuaian volume dan transisi.
+Efek WAV dibuat dengan sintesis lokal melalui dok/bunyi.cjs.
+Lisensi masing-masing aset pihak ketiga tetap berlaku.

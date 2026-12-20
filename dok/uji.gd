@@ -53,6 +53,7 @@ func uji() -> void:
 	for i in 7:
 		h.tidur()
 	assert(d.anak)
+	g.aksi = ""
 	g.pindah(2)
 	d.tenaga = 0
 	g._process(0.01)
@@ -63,7 +64,7 @@ func uji() -> void:
 	var folder := DirAccess.open("user://")
 	for akhir in ["",".bak"]:
 		folder.remove("kebun90873.dat"+akhir)
-	for judul in ["menu","baju","panduan","atur","kredit","peta","jurnal","kalender","pesta","kendaraan","warga","bicara","keluarga","pasar","tas","jual","ternak","rumah","tv","tidur","dapur","bengkel"]:
+	for judul in ["menu","baju","panduan","atur","kredit","peta","jurnal","kalender","pesta","kendaraan","warga","bicara","keluarga","pasar","tas","jual","ternak","rumah","tv","tidur","dapur","bengkel","slot"]:
 		g.buka(judul)
 		await process_frame
 		await process_frame
