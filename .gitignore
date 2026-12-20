@@ -1,0 +1,6 @@
+.godot/
+rilis/
+*.keystore
+*.jks
+*.log
+export_credentials.cfg

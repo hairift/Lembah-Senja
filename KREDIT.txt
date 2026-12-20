@@ -1,0 +1,38 @@
+Lembah-Senja
+Pencipta dan pemilik proyek: Muhammad Arif Triyana
+Ilustrasi, logo dan sprite dibuat untuk proyek ini dengan bantuan OpenAI ImageGen.
+Pengembangan dengan bantuan OpenAI Codex.
+
+Godot Engine 4.5.1 — https://godotengine.org
+Lisensi MIT dan pemberitahuan komponen disertakan dalam GODOT.txt dan KOMPONEN.txt.
+
+Musik oleh Kevin MacLeod (incompetech.com)
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/licenses/
+Rekaman MP3 digunakan utuh. Volume disesuaikan saat pemutaran.
+Pembatasan lisensi pribadi game tidak berlaku pada rekaman ini.
+
+Carefree
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Carefree.mp3
+
+Life of Riley
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Life%20of%20Riley.mp3
+
+Easy Lemon
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Easy%20Lemon.mp3
+
+Wallpaper
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3
+
+Porch Swing Days - slower
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Porch%20Swing%20Days%20-%20slower.mp3
+
+Batty McFaddin
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Batty%20McFaddin.mp3
+
+Fluffing a Duck
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Fluffing%20a%20Duck.mp3
+
+Monkeys Spinning Monkeys
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Monkeys%20Spinning%20Monkeys.mp3

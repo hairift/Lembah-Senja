@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dsijsi6ou0q8c"
+path="res://.godot/imported/Batty McFaddin.mp3-9729155006cc2643bd08ce7517cc2f0a.mp3str"
+
+[deps]
+
+source_file="res://musik/Batty McFaddin.mp3"
+dest_files=["res://.godot/imported/Batty McFaddin.mp3-9729155006cc2643bd08ce7517cc2f0a.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

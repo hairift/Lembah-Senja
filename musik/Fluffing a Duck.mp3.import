@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://3bfgfw4rhuyw"
+path="res://.godot/imported/Fluffing a Duck.mp3-0ee3d7973697fd3a5dc783a116d0380e.mp3str"
+
+[deps]
+
+source_file="res://musik/Fluffing a Duck.mp3"
+dest_files=["res://.godot/imported/Fluffing a Duck.mp3-0ee3d7973697fd3a5dc783a116d0380e.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
